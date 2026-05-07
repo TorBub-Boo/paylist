@@ -1,0 +1,17 @@
+{
+  "name": "listpay",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter '*' dev",
+    "dev:backend": "bun run --filter '@listpay/backend' dev",
+    "dev:frontend": "bun run --filter '@listpay/frontend' dev",
+    "build": "bun run --filter '*' build",
+    "db:generate": "bun run --filter '@listpay/backend' db:generate",
+    "db:migrate": "bun run --filter '@listpay/backend' db:migrate",
+    "db:push": "bun run --filter '@listpay/backend' db:push",
+    "db:studio": "bun run --filter '@listpay/backend' db:studio"
+  }
+}
