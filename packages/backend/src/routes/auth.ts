@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { z } from "zod";
 import { db } from "../db";
 import { users } from "../schema";
@@ -7,6 +8,19 @@ import { hashPassword, comparePassword, generateToken } from "../utils/auth";
 import { authMiddleware } from "../middleware/auth";
 
 const auth = new Hono();
+const appOrigin = process.env.CORS_ORIGIN || "http://localhost:5173";
+const lineChannelId = process.env.LINE_CHANNEL_ID || "";
+const lineChannelSecret = process.env.LINE_CHANNEL_SECRET || "";
+const lineCallbackUrl =
+  process.env.LINE_CALLBACK_URL || `${appOrigin.replace(/\/$/, "")}/api/auth/line/callback`;
+const secureCookies = lineCallbackUrl.startsWith("https://");
+
+interface LineProfile {
+  userId: string;
+  displayName: string;
+  pictureUrl?: string;
+  statusMessage?: string;
+}
 
 const registerSchema = z.object({
   name: z.string().min(1),
@@ -19,6 +33,29 @@ const loginSchema = z.object({
   email: z.string().email(),
   password: z.string(),
 });
+
+function loginRedirect(params: Record<string, string>) {
+  const url = new URL("/login", appOrigin);
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+  return url.toString();
+}
+
+function successHtml(user: { id: string; name: string; email: string; role: string }, token: string) {
+  const safeUserJson = JSON.stringify(user).replace(/</g, "\\u003c");
+  const safeTokenJson = JSON.stringify(token).replace(/</g, "\\u003c");
+
+  return `<!doctype html>
+<html lang="th">
+  <head><meta charset="utf-8"><title>LINE Login</title></head>
+  <body>
+    <script>
+      localStorage.setItem("token", ${safeTokenJson});
+      localStorage.setItem("user", JSON.stringify(${safeUserJson}));
+      window.location.replace("/");
+    </script>
+  </body>
+</html>`;
+}
 
 auth.post("/register", async (c) => {
   const body = await c.req.json();
@@ -104,6 +141,113 @@ auth.post("/login", async (c) => {
     },
     token,
   });
+});
+
+auth.get("/line/start", async (c) => {
+  if (!lineChannelId || !lineChannelSecret) {
+    return c.redirect(loginRedirect({ line: "not_configured" }));
+  }
+
+  const state = crypto.randomUUID();
+  setCookie(c, "line_oauth_state", state, {
+    httpOnly: true,
+    secure: secureCookies,
+    sameSite: "Lax",
+    path: "/api/auth/line",
+    maxAge: 600,
+  });
+
+  const authorizeUrl = new URL("https://access.line.me/oauth2/v2.1/authorize");
+  authorizeUrl.searchParams.set("response_type", "code");
+  authorizeUrl.searchParams.set("client_id", lineChannelId);
+  authorizeUrl.searchParams.set("redirect_uri", lineCallbackUrl);
+  authorizeUrl.searchParams.set("state", state);
+  authorizeUrl.searchParams.set("scope", "profile openid");
+  authorizeUrl.searchParams.set("bot_prompt", "normal");
+
+  return c.redirect(authorizeUrl.toString());
+});
+
+auth.get("/line/callback", async (c) => {
+  const code = c.req.query("code");
+  const state = c.req.query("state");
+  const savedState = getCookie(c, "line_oauth_state");
+  deleteCookie(c, "line_oauth_state", { path: "/api/auth/line" });
+
+  if (!lineChannelId || !lineChannelSecret) {
+    return c.redirect(loginRedirect({ line: "not_configured" }));
+  }
+
+  if (!code || !state || !savedState || state !== savedState) {
+    return c.redirect(loginRedirect({ line: "invalid_state" }));
+  }
+
+  try {
+    const tokenResponse = await fetch("https://api.line.me/oauth2/v2.1/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: lineCallbackUrl,
+        client_id: lineChannelId,
+        client_secret: lineChannelSecret,
+      }),
+    });
+
+    if (!tokenResponse.ok) {
+      return c.redirect(loginRedirect({ line: "token_failed" }));
+    }
+
+    const tokenData = await tokenResponse.json() as { access_token?: string };
+    if (!tokenData.access_token) {
+      return c.redirect(loginRedirect({ line: "token_failed" }));
+    }
+
+    const profileResponse = await fetch("https://api.line.me/v2/profile", {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` },
+    });
+
+    if (!profileResponse.ok) {
+      return c.redirect(loginRedirect({ line: "profile_failed" }));
+    }
+
+    const profile = await profileResponse.json() as LineProfile;
+    let user = await db.query.users.findFirst({
+      where: eq(users.lineUserId, profile.userId),
+    });
+
+    if (!user) {
+      const passwordHash = await hashPassword(crypto.randomUUID());
+      const [newUser] = await db
+        .insert(users)
+        .values({
+          name: profile.displayName,
+          email: `line_${profile.userId}@line.local`,
+          lineUserId: profile.userId,
+          passwordHash,
+          role: "user",
+          status: "inactive",
+        })
+        .returning();
+      user = newUser;
+    }
+
+    if (user.status !== "active") {
+      return c.redirect(loginRedirect({ line: "pending" }));
+    }
+
+    const token = generateToken(user);
+    return c.html(successHtml({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    }, token));
+  } catch (error) {
+    console.error("LINE login failed:", error);
+    return c.redirect(loginRedirect({ line: "error" }));
+  }
 });
 
 auth.get("/me", authMiddleware, async (c) => {

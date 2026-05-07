@@ -17,6 +17,8 @@ export default function CreateExpense() {
     payeeName: "",
     amount: "",
     paymentMethod: "bank_account" as "bank_account" | "qr_code",
+    bankName: "",
+    bankAccountName: "",
     bankAccountNumber: "",
     note: "",
     tagIds: [] as string[],
@@ -86,6 +88,14 @@ export default function CreateExpense() {
       toast.error("กรุณากรอกจำนวนเงินที่ถูกต้อง");
       return;
     }
+    if (formData.paymentMethod === "bank_account" && !formData.bankName.trim()) {
+      toast.error("กรุณากรอกชื่อธนาคาร");
+      return;
+    }
+    if (formData.paymentMethod === "bank_account" && !formData.bankAccountName.trim()) {
+      toast.error("กรุณากรอกชื่อบัญชี");
+      return;
+    }
     if (formData.paymentMethod === "bank_account" && !formData.bankAccountNumber.trim()) {
       toast.error("กรุณากรอกเลขบัญชี");
       return;
@@ -104,6 +114,8 @@ export default function CreateExpense() {
         payeeName: formData.payeeName,
         amount: parseFloat(formData.amount),
         paymentMethod: formData.paymentMethod,
+        bankName: formData.bankName || undefined,
+        bankAccountName: formData.bankAccountName || undefined,
         bankAccountNumber: formData.bankAccountNumber || undefined,
         note: formData.note || undefined,
         tagIds: formData.tagIds.length > 0 ? formData.tagIds : undefined,
@@ -281,18 +293,57 @@ export default function CreateExpense() {
 
           {/* Bank account number */}
           {formData.paymentMethod === "bank_account" && (
-            <div>
-              <label className="label">
-                เลขบัญชี <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                name="bankAccountNumber"
-                value={formData.bankAccountNumber}
-                onChange={handleChange}
-                className="input"
-                placeholder="xxx-x-xxxxx-x"
-              />
+            <div className="space-y-4 rounded-2xl border border-gray-200 bg-gray-50 p-4 sm:p-5">
+              <div>
+                <p className="text-sm font-semibold text-gray-900">ข้อมูลบัญชีรับเงิน</p>
+                <p className="mt-1 text-sm text-gray-500">
+                  กรอกให้ครบเพื่อให้ฝ่ายจ่ายเห็นข้อมูลตอนชำระเงิน
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4">
+                <div>
+                  <label className="label">
+                    ธนาคาร <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="bankName"
+                    value={formData.bankName}
+                    onChange={handleChange}
+                    className="input"
+                    placeholder="เช่น กสิกรไทย, ไทยพาณิชย์"
+                  />
+                </div>
+
+                <div>
+                  <label className="label">
+                    ชื่อบัญชี <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="bankAccountName"
+                    value={formData.bankAccountName}
+                    onChange={handleChange}
+                    className="input"
+                    placeholder="ชื่อเจ้าของบัญชี"
+                  />
+                </div>
+
+                <div>
+                  <label className="label">
+                    เลขบัญชี <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    name="bankAccountNumber"
+                    value={formData.bankAccountNumber}
+                    onChange={handleChange}
+                    className="input"
+                    placeholder="xxx-x-xxxxx-x"
+                  />
+                </div>
+              </div>
             </div>
           )}
 

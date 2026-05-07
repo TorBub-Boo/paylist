@@ -32,6 +32,7 @@ export default function UserManagement() {
     phone: "",
     password: "",
     role: "user" as string,
+    status: "active" as "active" | "inactive",
   });
 
   useEffect(() => {
@@ -68,6 +69,7 @@ export default function UserManagement() {
       phone: "",
       password: "",
       role: "user",
+      status: "active",
     });
     setShowModal(true);
   };
@@ -80,6 +82,7 @@ export default function UserManagement() {
       phone: user.phone || "",
       password: "",
       role: user.role,
+      status: user.status,
     });
     setShowModal(true);
   };
@@ -94,6 +97,7 @@ export default function UserManagement() {
           email: formData.email,
           phone: formData.phone || undefined,
           role: formData.role as any,
+          status: formData.status,
         });
         toast.success("อัปเดตผู้ใช้สำเร็จ");
       } else {
@@ -358,6 +362,20 @@ export default function UserManagement() {
                   <option value="accountant">บัญชี</option>
                 </select>
               </div>
+
+              {editingUser && (
+                <div>
+                  <label className="label">สถานะ</label>
+                  <select
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value as "active" | "inactive" })}
+                    className="input"
+                  >
+                    <option value="active">อนุมัติ / Active</option>
+                    <option value="inactive">รออนุมัติ / Inactive</option>
+                  </select>
+                </div>
+              )}
 
               <div className="flex gap-3 pt-4">
                 <button type="submit" className="btn-primary flex-1">

@@ -8,7 +8,6 @@ import {
   CheckCircle,
   XCircle,
   PlusCircle,
-  TrendingUp,
   ArrowRight,
   Wallet,
 } from "lucide-react";

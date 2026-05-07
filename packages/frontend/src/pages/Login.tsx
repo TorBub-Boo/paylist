@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
-import { Eye, EyeOff, Receipt } from "lucide-react";
+import { Eye, EyeOff, MessageCircle, Receipt } from "lucide-react";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -11,6 +11,28 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    const lineStatus = searchParams.get("line");
+    if (!lineStatus) return;
+
+    const messages: Record<string, string> = {
+      pending: "บัญชี LINE ถูกส่งให้แอดมินอนุมัติแล้ว",
+      not_configured: "ยังไม่ได้ตั้งค่า LINE Login",
+      invalid_state: "LINE Login ไม่สำเร็จ กรุณาลองใหม่",
+      token_failed: "LINE Login ไม่สำเร็จ กรุณาลองใหม่",
+      profile_failed: "อ่านข้อมูล LINE ไม่สำเร็จ",
+      error: "LINE Login ไม่สำเร็จ กรุณาลองใหม่",
+    };
+
+    const message = messages[lineStatus] || "LINE Login ไม่สำเร็จ";
+    if (lineStatus === "pending") {
+      toast.success(message);
+    } else {
+      toast.error(message);
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,6 +110,20 @@ export default function Login() {
               )}
             </button>
           </form>
+
+          <div className="my-6 flex items-center gap-3">
+            <div className="h-px flex-1 bg-gray-200"></div>
+            <span className="text-xs font-medium text-gray-400">หรือ</span>
+            <div className="h-px flex-1 bg-gray-200"></div>
+          </div>
+
+          <a
+            href="/api/auth/line/start"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#06C755] px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#05b64d] focus:outline-none focus:ring-2 focus:ring-[#06C755]/40 focus:ring-offset-2"
+          >
+            <MessageCircle size={18} />
+            เข้าสู่ระบบด้วย LINE
+          </a>
 
           <div className="mt-6 text-center">
             <p className="text-sm text-gray-500">

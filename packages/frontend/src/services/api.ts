@@ -32,6 +32,7 @@ export interface User {
   name: string;
   email: string;
   phone?: string;
+  lineUserId?: string;
   role: "user" | "payer" | "admin" | "accountant";
   status: "active" | "inactive";
   createdAt: string;
@@ -44,6 +45,8 @@ export interface Expense {
   payeeName: string;
   amount: string;
   paymentMethod: "bank_account" | "qr_code";
+  bankName?: string;
+  bankAccountName?: string;
   bankAccountNumber?: string;
   qrCodeFileId?: string;
   status: "draft" | "pending_payment" | "paid" | "rejected" | "cancelled";
@@ -101,6 +104,8 @@ export interface CreateExpenseRequest {
   payeeName: string;
   amount: number;
   paymentMethod: "bank_account" | "qr_code";
+  bankName?: string;
+  bankAccountName?: string;
   bankAccountNumber?: string;
   note?: string;
   tagIds?: string[];
@@ -123,6 +128,7 @@ export const authApi = {
   login: (data: LoginRequest) => api.post("/auth/login", data),
   register: (data: RegisterRequest) => api.post("/auth/register", data),
   getMe: () => api.get("/auth/me"),
+  getLineLoginUrl: () => "/api/auth/line/start",
 };
 
 export const expensesApi = {

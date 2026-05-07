@@ -1,0 +1,16 @@
+[Unit]
+Description=Paylist Backend Service
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/root/paylist/packages/backend
+EnvironmentFile=/root/paylist/.env.production.local
+ExecStart=/root/.bun/bin/bun run dist/index.js
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

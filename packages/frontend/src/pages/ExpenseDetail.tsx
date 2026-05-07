@@ -10,13 +10,16 @@ import {
   Edit,
   Upload,
   CheckCircle,
+  X,
   XCircle,
   Building2,
   CreditCard,
+  Copy,
   QrCode,
   FileText,
   Download,
   Calendar,
+  ExternalLink,
   User,
   Tag,
 } from "lucide-react";
@@ -83,6 +86,34 @@ export default function ExpenseDetail() {
     }
   };
 
+  const handleCopyBankAccount = async () => {
+    if (!expense?.bankAccountNumber) {
+      toast.error("ไม่พบเลขบัญชีของรายการนี้");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(expense.bankAccountNumber);
+      toast.success("คัดลอกเลขบัญชีแล้ว");
+    } catch {
+      toast.error("คัดลอกเลขบัญชีไม่สำเร็จ");
+    }
+  };
+
+  const handleCopyAmount = async () => {
+    if (!expense) {
+      toast.error("ไม่พบยอดเงินของรายการนี้");
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(expense.amount);
+      toast.success("คัดลอกยอดเงินแล้ว");
+    } catch {
+      toast.error("คัดลอกยอดเงินไม่สำเร็จ");
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "pending_payment":
@@ -115,6 +146,7 @@ export default function ExpenseDetail() {
   const evidenceFiles = expense.files?.filter((f) => f.fileType === "evidence") || [];
   const qrCodeFile = expense.files?.find((f) => f.fileType === "qr_code");
   const slipFiles = expense.files?.filter((f) => f.fileType === "payment_slip") || [];
+  const qrCodeIsPdf = qrCodeFile?.originalFilename.toLowerCase().endsWith(".pdf") ?? false;
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -207,13 +239,29 @@ export default function ExpenseDetail() {
                   )}
                 </div>
               </div>
-              {expense.paymentMethod === "bank_account" && expense.bankAccountNumber && (
-                <div className="space-y-1">
-                  <p className="text-sm text-gray-500">เลขบัญชี</p>
-                  <p className="font-mono font-medium text-gray-900 bg-gray-50 px-3 py-2 rounded-lg">
-                    {expense.bankAccountNumber}
-                  </p>
-                </div>
+              {expense.paymentMethod === "bank_account" && (
+                <>
+                  <div className="space-y-1">
+                    <p className="text-sm text-gray-500">ธนาคาร</p>
+                    <p className="font-medium text-gray-900">{expense.bankName || "-"}</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="text-sm text-gray-500">ชื่อบัญชี</p>
+                    <p className="font-medium text-gray-900">{expense.bankAccountName || "-"}</p>
+                  </div>
+                  <div className="space-y-1 sm:col-span-2">
+                    <p className="text-sm text-gray-500">เลขบัญชี</p>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="rounded-lg bg-gray-50 px-3 py-2 font-mono font-medium text-gray-900">
+                        {expense.bankAccountNumber || "-"}
+                      </p>
+                      <button type="button" onClick={handleCopyBankAccount} className="btn-secondary w-full sm:w-auto">
+                        <Copy size={16} />
+                        คัดลอกเลขบัญชี
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
               <div className="space-y-1">
                 <p className="text-sm text-gray-500 flex items-center gap-2">
@@ -283,12 +331,25 @@ export default function ExpenseDetail() {
               {/* Bank account */}
               {expense.paymentMethod === "bank_account" && (
                 <div>
-                  <p className="text-sm font-medium text-gray-700 mb-3">เลขบัญชี</p>
-                  <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-xl">
+                  <p className="text-sm font-medium text-gray-700 mb-3">ข้อมูลบัญชี</p>
+                  <div className="space-y-3 rounded-xl bg-gray-50 p-4">
                     <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
                       <CreditCard className="text-primary-600" size={24} />
                     </div>
-                    <p className="font-mono text-lg font-medium">{expense.bankAccountNumber}</p>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs uppercase tracking-wide text-gray-500">ธนาคาร</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{expense.bankName || "-"}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-wide text-gray-500">ชื่อบัญชี</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{expense.bankAccountName || "-"}</p>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <p className="text-xs uppercase tracking-wide text-gray-500">เลขบัญชี</p>
+                        <p className="mt-1 break-all font-mono text-lg font-medium">{expense.bankAccountNumber || "-"}</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
               )}
@@ -298,13 +359,37 @@ export default function ExpenseDetail() {
                 <div>
                   <p className="text-sm font-medium text-gray-700 mb-3">QR Code</p>
                   {qrCodeFile ? (
-                    <div className="inline-block p-4 bg-gray-50 rounded-xl">
-                      <img
-                        src={qrCodeFile.fileUrl}
-                        alt="QR Code"
-                        className="max-w-[200px] rounded-lg"
-                      />
-                    </div>
+                    qrCodeIsPdf ? (
+                      <div className="space-y-3">
+                        <a
+                          href={qrCodeFile.fileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-4 py-3 text-sm font-medium text-primary-700 hover:bg-primary-50"
+                        >
+                          <span className="min-w-0 flex-1 truncate">{qrCodeFile.originalFilename}</span>
+                          <ExternalLink size={16} className="shrink-0" />
+                        </a>
+                        <a href={qrCodeFile.fileUrl} download={qrCodeFile.originalFilename} className="btn-secondary w-full sm:w-auto">
+                          <Download size={16} />
+                          ดาวน์โหลด QR
+                        </a>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className="inline-block rounded-xl bg-gray-50 p-4">
+                          <img
+                            src={qrCodeFile.fileUrl}
+                            alt="QR Code"
+                            className="max-w-[200px] rounded-lg"
+                          />
+                        </div>
+                        <a href={qrCodeFile.fileUrl} download={qrCodeFile.originalFilename} className="btn-secondary w-full sm:w-auto">
+                          <Download size={16} />
+                          ดาวน์โหลด QR
+                        </a>
+                      </div>
+                    )
                   ) : (
                     <p className="text-gray-500">ไม่มีรูป QR Code</p>
                   )}
@@ -402,71 +487,179 @@ export default function ExpenseDetail() {
 
       {/* Payment modal */}
       {showPayModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="card w-full max-w-md p-6 animate-in fade-in zoom-in-95 duration-200">
-            <h2 className="text-xl font-bold text-gray-900 mb-2">ยืนยันการจ่ายเงิน</h2>
-            <p className="text-gray-600 mb-6">
-              คุณกำลังจะจ่ายเงิน{" "}
-              <span className="font-semibold text-gray-900">
-                ฿{parseFloat(expense.amount).toLocaleString()}
-              </span>{" "}
-              ให้ <span className="font-semibold text-gray-900">{expense.payeeName}</span>
-            </p>
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-2 backdrop-blur-sm sm:items-center sm:p-4">
+          <div className="card flex max-h-[calc(100dvh-1rem-env(safe-area-inset-bottom))] w-full max-w-md flex-col overflow-hidden rounded-t-3xl animate-in fade-in zoom-in-95 duration-200 sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl">
+            <div className="border-b border-gray-100 px-4 pb-4 pt-3 sm:px-6 sm:pt-5">
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-300 sm:hidden"></div>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium uppercase tracking-wide text-gray-500">ยืนยันการจ่ายเงิน</p>
+                  <h2 className="mt-1 truncate text-lg font-bold text-gray-900 sm:text-xl">
+                    {expense.title}
+                  </h2>
+                  <p className="mt-1 truncate text-sm text-gray-600">
+                    ให้ <span className="font-medium text-gray-900">{expense.payeeName}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPayModal(false)}
+                  className="btn-ghost shrink-0 p-2"
+                  aria-label="ปิดหน้าต่างจ่ายเงิน"
+                >
+                  <X size={18} />
+                </button>
+              </div>
 
-            <div className="mb-4">
-              <label className="label">
-                อัปโหลดสลิป <span className="text-red-500">*</span>
-              </label>
-              <div className="border-2 border-dashed border-gray-300 rounded-xl p-4 text-center hover:border-primary-400 transition-colors">
-                {slipFile ? (
-                  <div>
-                    <div className="flex items-center justify-center gap-3 mb-2">
-                      <FileText className="text-gray-400" size={20} />
-                      <span className="text-gray-700 font-medium">{slipFile.name}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setSlipFile(null)}
-                      className="text-sm text-red-500 hover:text-red-700"
-                    >
-                      ลบไฟล์
-                    </button>
-                  </div>
-                ) : (
-                  <label className="cursor-pointer block">
-                    <Upload className="mx-auto text-gray-400 mb-2" size={32} />
-                    <p className="text-gray-600 font-medium">คลิกเพื่ออัปโหลดสลิป</p>
-                    <input
-                      type="file"
-                      accept="image/*,.pdf"
-                      onChange={(e) => setSlipFile(e.target.files?.[0] || null)}
-                      className="hidden"
-                    />
-                  </label>
-                )}
+              <div className="mt-4 rounded-2xl bg-gray-900 p-4 text-white">
+                <p className="text-xs font-medium text-gray-300">ยอดที่ต้องจ่าย</p>
+                <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                  <p className="text-3xl font-bold leading-none">
+                    ฿{parseFloat(expense.amount).toLocaleString()}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleCopyAmount}
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium text-white hover:bg-white/20 sm:w-auto"
+                  >
+                    <Copy size={16} />
+                    คัดลอกยอดเงิน
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div className="mb-6">
-              <label className="label">หมายเหตุ</label>
-              <textarea
-                value={paymentNote}
-                onChange={(e) => setPaymentNote(e.target.value)}
-                rows={2}
-                className="input resize-none"
-                placeholder="หมายเหตุการจ่าย..."
-              />
+            <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:space-y-4 sm:px-6">
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-gray-900">ข้อมูลการรับเงิน</p>
+                  <span className="rounded-full bg-white px-2.5 py-1 text-xs font-medium text-gray-600">
+                    {expense.paymentMethod === "bank_account" ? "บัญชีธนาคาร" : "QR Code"}
+                  </span>
+                </div>
+                {expense.paymentMethod === "bank_account" ? (
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-lg bg-primary-100 p-2">
+                        <CreditCard className="text-primary-600" size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-gray-500">บัญชีธนาคาร</p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3">
+                      <div className="rounded-lg bg-white px-3 py-3">
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">ธนาคาร</p>
+                        <p className="mt-1 text-sm font-medium text-gray-900">{expense.bankName || "-"}</p>
+                      </div>
+                      <div className="rounded-lg bg-white px-3 py-3">
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">ชื่อบัญชี</p>
+                        <p className="mt-1 break-words text-sm font-medium text-gray-900">{expense.bankAccountName || "-"}</p>
+                      </div>
+                      <div className="rounded-lg bg-white px-3 py-3">
+                        <p className="text-xs font-medium uppercase tracking-wide text-gray-500">เลขบัญชี</p>
+                        <p className="mt-1 break-all font-mono text-sm font-medium text-gray-900">{expense.bankAccountNumber || "-"}</p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={handleCopyBankAccount} className="btn-secondary w-full sm:w-auto">
+                      <Copy size={16} />
+                      คัดลอกเลขบัญชี
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-lg bg-primary-100 p-2">
+                        <QrCode className="text-primary-600" size={18} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm text-gray-500">QR Code</p>
+                        <p className="mt-1 text-sm text-gray-700">ใช้ QR นี้สำหรับการชำระรายการนี้</p>
+                      </div>
+                    </div>
+                    {qrCodeFile ? (
+                      qrCodeIsPdf ? (
+                        <div className="space-y-2">
+                          <a
+                            href={qrCodeFile.fileUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center justify-between gap-3 rounded-lg bg-white px-4 py-3 text-sm font-medium text-primary-700 hover:bg-primary-50"
+                          >
+                            <span className="min-w-0 flex-1 truncate">{qrCodeFile.originalFilename}</span>
+                            <ExternalLink size={16} className="shrink-0" />
+                          </a>
+                          <a href={qrCodeFile.fileUrl} download={qrCodeFile.originalFilename} className="btn-secondary w-full sm:w-auto">
+                            <Download size={16} />
+                            ดาวน์โหลด QR
+                          </a>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div className="rounded-xl bg-white p-3">
+                            <img src={qrCodeFile.fileUrl} alt="QR Code" className="mx-auto max-h-52 w-full max-w-[220px] rounded-lg object-contain sm:max-h-56" />
+                          </div>
+                          <a href={qrCodeFile.fileUrl} download={qrCodeFile.originalFilename} className="btn-secondary w-full sm:w-auto">
+                            <Download size={16} />
+                            ดาวน์โหลด QR
+                          </a>
+                        </div>
+                      )
+                    ) : (
+                      <p className="rounded-lg bg-white px-3 py-2 text-sm text-red-500">ไม่พบไฟล์ QR Code ของรายการนี้</p>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="label">
+                  สลิปการโอน <span className="text-red-500">*</span>
+                </label>
+                <div className="rounded-2xl border-2 border-dashed border-primary-200 bg-primary-50/40 p-4 text-center transition-colors hover:border-primary-400">
+                  {slipFile ? (
+                    <div className="rounded-xl bg-white p-3">
+                      <div className="mb-2 flex items-center justify-center gap-3">
+                        <FileText className="shrink-0 text-primary-600" size={20} />
+                        <span className="min-w-0 break-all font-medium text-gray-700">{slipFile.name}</span>
+                      </div>
+                      <button type="button" onClick={() => setSlipFile(null)} className="text-sm text-red-500 hover:text-red-700">
+                        ลบไฟล์
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="block cursor-pointer rounded-xl bg-white px-4 py-5">
+                      <Upload className="mx-auto mb-2 text-primary-500" size={34} />
+                      <p className="font-semibold text-gray-800">อัปโหลดสลิป</p>
+                      <p className="mt-1 text-xs text-gray-500">รองรับรูปภาพหรือ PDF</p>
+                      <input
+                        type="file"
+                        accept="image/*,.pdf"
+                        onChange={(e) => setSlipFile(e.target.files?.[0] || null)}
+                        className="hidden"
+                      />
+                    </label>
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <label className="label">หมายเหตุ</label>
+                <textarea
+                  value={paymentNote}
+                  onChange={(e) => setPaymentNote(e.target.value)}
+                  rows={2}
+                  className="input resize-none"
+                  placeholder="หมายเหตุเพิ่มเติม"
+                />
+              </div>
             </div>
 
-            <div className="flex gap-3">
-              <button
-                onClick={handlePay}
-                disabled={paying || !slipFile}
-                className="btn-success flex-1"
-              >
+            <div className="flex shrink-0 flex-col gap-3 border-t border-gray-100 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4 sm:flex-row sm:px-6 sm:pb-4">
+              <button onClick={handlePay} disabled={paying || !slipFile} className="btn-success w-full flex-1">
                 {paying ? (
                   <div className="flex items-center gap-2">
-                    <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent"></div>
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
                     กำลังบันทึก...
                   </div>
                 ) : (
@@ -476,10 +669,7 @@ export default function ExpenseDetail() {
                   </>
                 )}
               </button>
-              <button
-                onClick={() => setShowPayModal(false)}
-                className="btn-secondary"
-              >
+              <button onClick={() => setShowPayModal(false)} className="btn-secondary hidden w-full sm:inline-flex sm:w-auto">
                 ยกเลิก
               </button>
             </div>

@@ -1,7 +1,5 @@
 import { useAuth } from "../context/AuthContext";
-import { User, Mail, Phone, Shield, Calendar } from "lucide-react";
-import { format } from "date-fns";
-import { th } from "date-fns/locale";
+import { Mail, Phone, Shield } from "lucide-react";
 
 export default function Profile() {
   const { user } = useAuth();

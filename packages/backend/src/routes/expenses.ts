@@ -13,6 +13,8 @@ const createExpenseSchema = z.object({
   payeeName: z.string().min(1),
   amount: z.number().positive(),
   paymentMethod: z.enum(["bank_account", "qr_code"]),
+  bankName: z.string().optional(),
+  bankAccountName: z.string().optional(),
   bankAccountNumber: z.string().optional(),
   note: z.string().optional(),
   tagIds: z.array(z.string().uuid()).optional(),
@@ -24,6 +26,8 @@ const updateExpenseSchema = z.object({
   payeeName: z.string().min(1).optional(),
   amount: z.number().positive().optional(),
   paymentMethod: z.enum(["bank_account", "qr_code"]).optional(),
+  bankName: z.string().optional(),
+  bankAccountName: z.string().optional(),
   bankAccountNumber: z.string().optional(),
   note: z.string().optional(),
   tagIds: z.array(z.string().uuid()).optional(),
@@ -42,8 +46,11 @@ expensesRoutes.post("/", async (c) => {
 
   const { tagIds, ...expenseData } = result.data;
 
-  if (expenseData.paymentMethod === "bank_account" && !expenseData.bankAccountNumber) {
-    return c.json({ error: "Bank account number is required when payment method is bank_account" }, 400);
+  if (
+    expenseData.paymentMethod === "bank_account" &&
+    (!expenseData.bankName || !expenseData.bankAccountName || !expenseData.bankAccountNumber)
+  ) {
+    return c.json({ error: "Bank name, account name, and account number are required" }, 400);
   }
 
   const [newExpense] = await db
@@ -208,6 +215,17 @@ expensesRoutes.put("/:id", async (c) => {
   }
 
   const { tagIds, ...expenseData } = result.data;
+  const nextPaymentMethod = expenseData.paymentMethod ?? expense.paymentMethod;
+  const nextBankName = expenseData.bankName ?? expense.bankName ?? undefined;
+  const nextBankAccountName = expenseData.bankAccountName ?? expense.bankAccountName ?? undefined;
+  const nextBankAccountNumber = expenseData.bankAccountNumber ?? expense.bankAccountNumber ?? undefined;
+
+  if (
+    nextPaymentMethod === "bank_account" &&
+    (!nextBankName || !nextBankAccountName || !nextBankAccountNumber)
+  ) {
+    return c.json({ error: "Bank name, account name, and account number are required" }, 400);
+  }
 
   const [updatedExpense] = await db
     .update(expenses)

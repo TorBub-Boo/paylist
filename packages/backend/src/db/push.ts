@@ -54,6 +54,7 @@ async function main() {
       "name" varchar(255) NOT NULL,
       "email" varchar(255) NOT NULL UNIQUE,
       "phone" varchar(50),
+      "line_user_id" varchar(255) UNIQUE,
       "password_hash" varchar(255) NOT NULL,
       "role" user_role DEFAULT 'user'::user_role NOT NULL,
       "status" user_status DEFAULT 'active'::user_status NOT NULL,
@@ -68,6 +69,8 @@ async function main() {
       "payee_name" varchar(255) NOT NULL,
       "amount" decimal(12, 2) NOT NULL,
       "payment_method" payment_method NOT NULL,
+      "bank_name" varchar(100),
+      "bank_account_name" varchar(255),
       "bank_account_number" varchar(50),
       "qr_code_file_id" uuid,
       "status" expense_status DEFAULT 'pending_payment'::expense_status NOT NULL,
@@ -115,6 +118,14 @@ async function main() {
   `;
 
   await client.unsafe(tableQuery);
+
+  await client.unsafe(`
+    ALTER TABLE "expenses" ADD COLUMN IF NOT EXISTS "bank_name" varchar(100);
+    ALTER TABLE "expenses" ADD COLUMN IF NOT EXISTS "bank_account_name" varchar(255);
+    ALTER TABLE "expenses" ADD COLUMN IF NOT EXISTS "bank_account_number" varchar(50);
+    ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "line_user_id" varchar(255);
+    CREATE UNIQUE INDEX IF NOT EXISTS "users_line_user_id_unique" ON "users" ("line_user_id");
+  `);
 
   console.log("Schema pushed successfully!");
   await client.end();
